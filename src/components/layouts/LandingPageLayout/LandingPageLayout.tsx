@@ -1,9 +1,12 @@
-import React, { Fragment, ReactNode } from "react";
+"use client";
+
+import React, { Fragment, ReactNode, useEffect } from "react";
 import LandingPageFooter from "./LandingPageFooter";
 import BottomNav from "./LandingPageLayoutNavbar/BottomNav";
 import NavBack from "../../ui/NavBack";
 import NavLogo from "@/components/ui/NavLogo";
 import { cn } from "@/utils/cn";
+import { useSession } from "next-auth/react";
 
 interface PropTypes {
   showNavBack?: boolean;
@@ -25,6 +28,29 @@ const LandingPageLayout = (props: PropTypes) => {
     showBottomNav = true,
     marginTop = "pt-[65px]",
   } = props;
+
+  const { status } = useSession();
+
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      window.location.replace("/auth/login");
+    }
+  }, [status]);
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
+  if (status === "unauthenticated") {
+    return null;
+  }
+
   return (
     <Fragment>
       {showNavBack && <NavBack span={span} />}

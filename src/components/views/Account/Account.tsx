@@ -42,6 +42,11 @@ const Account = () => {
     setNotificationPermission(permission);
   };
 
+  const handleLogout = async () => {
+    await signOut({ redirect: false });
+    window.location.replace("/auth/login");
+  };
+
   if (isLoadingSession) {
     return (
       <div className="px-4 pt-17.5 min-h-screen bg-white dark:bg-black/10 flex flex-col justify-between">
@@ -162,7 +167,7 @@ const Account = () => {
             {isAuthenticated && (
               <button
                 className="flex gap-2 items-center text-red-600 cursor-pointer"
-                onClick={() => signOut({ callbackUrl: "/auth/login" })}
+                onClick={handleLogout}
               >
                 <LogOut />
                 <span className="text-sm">Keluar</span>
