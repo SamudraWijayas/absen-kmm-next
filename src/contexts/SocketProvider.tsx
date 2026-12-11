@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 import { Socket } from "socket.io-client";
+import { getSession } from "next-auth/react";
 import { getSocket } from "@/libs/socket";
 
 /* ===============================
@@ -135,8 +136,14 @@ export const SocketProvider = ({
   useEffect(() => {
     if (!userId) return;
 
-    if (!socket.connected) socket.connect();
-    socket.emit("register_user", userId);
+    let cancelled = false;
+    (async () => {
+      const session = await getSession();
+      if (cancelled || !session?.accessToken) return;
+      socket.auth = { token: session.accessToken };
+      if (!socket.connected) socket.connect();
+      socket.emit("register_user", userId);
+    })();
 
     // EVENT HANDLERS
     const handleOnlineUsersList = ({ users }: OnlineUsersListPayload) => {
@@ -206,6 +213,7 @@ export const SocketProvider = ({
     socket.on("message_deleted_for_everyone", handleDeletedForEveryone); // ✅ baru
 
     return () => {
+      cancelled = true;
       socket.off("online_users_list", handleOnlineUsersList);
       socket.off("user_online", handleUserOnline);
       socket.off("user_offline", handleUserOffline);

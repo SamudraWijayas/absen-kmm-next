@@ -18,7 +18,13 @@ const loginSchema = yup.object().shape({
 const useLogin = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/home";
+  const rawCallbackUrl = searchParams.get("callbackUrl") || "/home";
+  const callbackUrl =
+    rawCallbackUrl.startsWith("/") &&
+    !rawCallbackUrl.startsWith("//") &&
+    !rawCallbackUrl.startsWith("/\\")
+      ? rawCallbackUrl
+      : "/home";
 
   const [isVisible, setIsVisible] = useState(false);
   const toggleVisibility = () => setIsVisible(!isVisible);
@@ -34,7 +40,6 @@ const useLogin = () => {
   });
 
   const loginService = async (payload: ILogin) => {
-    console.log("Payload dikirim:", payload);
     const result = await signIn("credentials", {
       ...payload,
       redirect: false,

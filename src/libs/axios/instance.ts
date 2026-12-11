@@ -7,9 +7,16 @@ const clientInstance = axios.create({
   timeout: 60 * 1000,
 });
 
+let inFlightSession: ReturnType<typeof getSession> | null = null;
+
 clientInstance.interceptors.request.use(async (request) => {
   if (typeof window !== "undefined") {
-    const session = await getSession();
+    if (!inFlightSession) {
+      inFlightSession = getSession().finally(() => {
+        inFlightSession = null;
+      });
+    }
+    const session = await inFlightSession;
     if (session?.accessToken) {
       request.headers.Authorization = `Bearer ${session.accessToken}`;
     }

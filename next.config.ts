@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
         pathname: "/uploads/**",
       },
     ],
-    dangerouslyAllowLocalIP: true,
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
   },
 };
 

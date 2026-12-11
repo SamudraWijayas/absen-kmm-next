@@ -6,6 +6,7 @@ export const getSocket = () => {
   if (!socket) {
     socket = io(process.env.NEXT_PUBLIC_IMAGE!, {
       transports: ["websocket"],
+      autoConnect: false,
     });
   }
   return socket;

@@ -74,7 +74,7 @@ const AddGroup = (props: PropTypes) => {
         {isLoadingGenerus ? (
           <p>Loading...</p>
         ) : mumiList.length === 0 ? (
-          <p className="text-sm text-gray-500">Tidak ada data Caberawit</p>
+          <p className="text-sm text-gray-500">Tidak ada data Generus</p>
         ) : (
           <div className="flex flex-col gap-3">
             {mumiList.map((mumi: IGenerus) => {
