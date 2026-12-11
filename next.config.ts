@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactStrictMode: true,
   output: "standalone",
+  experimental: {
+    optimizePackageImports: ["lucide-react", "@heroui/react", "framer-motion"],
+  },
 
   images: {
     remotePatterns: [

@@ -56,6 +56,9 @@ const Homes = () => {
     dataKegiatanDesa,
     isLoadingKegiatanDesa,
     refetchKegiatanDesa,
+    dataKegiatanKelompok,
+    isLoadingKegiatanKelompok,
+    refetchKegiatanKelompok,
   } = useHome(formattedISODate);
   const session = useSession();
   const isLoadingSession = session.status === "loading";
@@ -63,10 +66,22 @@ const Homes = () => {
 
   const kegiatanDaerah = dataKegiatanDaerah?.data ?? [];
   const kegiatanDesa = dataKegiatanDesa?.data ?? [];
+  const kegiatanKelompok = dataKegiatanKelompok?.data ?? [];
 
-  const isLoadingKegiatan = isLoadingKegiatanDaerah || isLoadingKegiatanDesa;
+  const isLoadingKegiatan =
+    isLoadingKegiatanDaerah ||
+    isLoadingKegiatanDesa ||
+    isLoadingKegiatanKelompok;
 
-  const allKegiatan = [...(kegiatanDaerah ?? []), ...(kegiatanDesa ?? [])];
+  const allKegiatan = Array.from(
+    new Map(
+      [
+        ...(kegiatanDaerah ?? []),
+        ...(kegiatanDesa ?? []),
+        ...(kegiatanKelompok ?? []),
+      ].map((item: IKegiatan) => [item.id, item]),
+    ).values(),
+  );
 
   const formattedTanggal = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
@@ -80,10 +95,12 @@ const Homes = () => {
       setSelectedDate(date);
       refetchKegiatanDaerah();
       refetchKegiatanDesa();
+      refetchKegiatanKelompok();
     } else if (Array.isArray(date) && date.length > 0) {
       setSelectedDate(date[0]);
       refetchKegiatanDaerah();
       refetchKegiatanDesa();
+      refetchKegiatanKelompok();
     }
     setShowDatepicker(false);
   };

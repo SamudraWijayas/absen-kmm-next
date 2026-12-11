@@ -124,12 +124,19 @@ const Message = ({ initialTheme }: Props) => {
   const messages = useMemo(() => dataMessage?.data ?? [], [dataMessage?.data]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastMarkedMsgIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (currentUserId && dataMessage?.data?.length) {
+    if (!currentUserId || !messages.length) return;
+    const lastMsg = messages[messages.length - 1];
+    if (!lastMsg?.id || lastMarkedMsgIdRef.current === lastMsg.id) return;
+
+    const isInitialLoad = lastMarkedMsgIdRef.current === null;
+    lastMarkedMsgIdRef.current = lastMsg.id;
+    if (isInitialLoad || Number(lastMsg.senderId) !== Number(currentUserId)) {
       markAsRead(); // tandai semua message sudah dibaca
     }
-  }, [currentUserId, dataMessage, markAsRead]);
+  }, [currentUserId, messages, markAsRead]);
 
   // scroll ke bawah setiap update message
   useEffect(() => {

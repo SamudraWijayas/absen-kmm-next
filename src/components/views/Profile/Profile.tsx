@@ -251,30 +251,75 @@ const Profile = () => {
         </div>
 
         <div className="flex flex-col items-center gap-0">
-          <h1 className="font-bold text-lg"> {dataProfile?.nama}</h1>
-          <span className="text-gray-600 dark:text-gray-400">
-            {dataProfile?.desa.name}
+          <h1 className="font-bold text-lg">{dataProfile?.nama}</h1>
+          <span className="text-sm text-gray-600 dark:text-gray-400">
+            {dataProfile?.jenjang?.name || "-"}
+            {dataProfile?.kelasJenjang?.name
+              ? ` • ${dataProfile.kelasJenjang.name}`
+              : ""}
           </span>
         </div>
       </div>
-      <div className="pt-10">
-        <div className="flex flex-col gap-0">
-          <span className="text-gray-600 dark:text-gray-400">Kelompok</span>
-          <span className="dark:text-white text-black">
-            {dataProfile?.kelompok.name}
-          </span>
-        </div>
-        <Divider className="h-px my-2 bg-gray-200 dark:bg-gray-600" />
-        <div className="flex flex-col gap-0">
-          <span className="text-gray-600 dark:text-gray-400">
-            Jenis Kelamin
-          </span>
-          <span className="dark:text-white text-black">
-            {" "}
-            {dataProfile?.jenis_kelamin}
-          </span>
-        </div>
-        <Divider className="h-px my-2 bg-gray-200 dark:bg-gray-600" />
+      <div className="pt-8 space-y-2 text-sm">
+        {[
+          { label: "Daerah", value: dataProfile?.daerah?.name },
+          { label: "Desa", value: dataProfile?.desa?.name },
+          { label: "Kelompok", value: dataProfile?.kelompok?.name },
+          { label: "No. Induk", value: dataProfile?.no_induk },
+          { label: "Jenis Kelamin", value: dataProfile?.jenis_kelamin },
+          {
+            label: "Tempat, Tanggal Lahir",
+            value:
+              dataProfile?.tmp_lahir || dataProfile?.tgl_lahir
+                ? `${dataProfile?.tmp_lahir ? `${dataProfile.tmp_lahir}, ` : ""}${
+                    dataProfile?.tgl_lahir
+                      ? new Date(
+                          dataProfile.tgl_lahir as string,
+                        ).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        })
+                      : ""
+                  }`
+                : "-",
+          },
+          { label: "Golongan Darah", value: dataProfile?.gol_darah },
+          { label: "No. HP", value: dataProfile?.no_hp },
+          {
+            label: "Status Mahasiswa",
+            value: dataProfile?.mahasiswa
+              ? dataProfile?.kuliah
+                ? `Aktif (${dataProfile.kuliah})`
+                : "Aktif"
+              : "Tidak Aktif",
+          },
+          { label: "Nama Ayah / Orang Tua", value: dataProfile?.nama_ortu },
+          { label: "Nama Ibu", value: dataProfile?.nama_ibu },
+          { label: "Pekerjaan Orang Tua", value: dataProfile?.pek_ortu },
+          {
+            label: "Anak Ke / Status Keluarga",
+            value:
+              dataProfile?.anak_ke || dataProfile?.status_kel
+                ? `${dataProfile?.anak_ke || "-"}${
+                    dataProfile?.status_kel ? ` (${dataProfile.status_kel})` : ""
+                  }`
+                : "-",
+          },
+          { label: "Alamat", value: dataProfile?.alamat },
+        ].map((item) => (
+          <div key={item.label}>
+            <div className="flex flex-col gap-0.5 py-1">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {item.label}
+              </span>
+              <span className="text-black dark:text-white font-medium">
+                {item.value || "-"}
+              </span>
+            </div>
+            <Divider className="h-px my-1 bg-gray-200 dark:bg-gray-700" />
+          </div>
+        ))}
       </div>
       <Button
         color="primary"

@@ -17,7 +17,8 @@ const useHome = (tanggal?: string) => {
     queryKey: ["KegiatanDaerah", tanggal],
     queryFn: getKegiatanDaerah,
   });
-  //   desa
+
+  // desa
   const getKegiatanDesa = async () => {
     const res = await apiServices.getKegiatanDesa(tanggal);
     const { data } = res;
@@ -34,6 +35,23 @@ const useHome = (tanggal?: string) => {
     queryFn: getKegiatanDesa,
   });
 
+  // kelompok
+  const getKegiatanKelompok = async () => {
+    const res = await apiServices.getKegiatanKelompok(tanggal);
+    const { data } = res;
+    return data;
+  };
+
+  const {
+    data: dataKegiatanKelompok,
+    isLoading: isLoadingKegiatanKelompok,
+    isRefetching: isRefetchingKegiatanKelompok,
+    refetch: refetchKegiatanKelompok,
+  } = useQuery({
+    queryKey: ["KegiatanKelompok", tanggal],
+    queryFn: getKegiatanKelompok,
+  });
+
   return {
     dataKegiatanDaerah,
     isLoadingKegiatanDaerah,
@@ -43,6 +61,10 @@ const useHome = (tanggal?: string) => {
     isLoadingKegiatanDesa,
     isRefetchingKegiatanDesa,
     refetchKegiatanDesa,
+    dataKegiatanKelompok,
+    isLoadingKegiatanKelompok,
+    isRefetchingKegiatanKelompok,
+    refetchKegiatanKelompok,
   };
 };
 

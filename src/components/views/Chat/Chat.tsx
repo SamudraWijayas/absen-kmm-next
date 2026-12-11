@@ -68,7 +68,7 @@ const Chat = () => {
                 key={chat.conversationId}
                 chat={chat}
                 onlineUsers={onlineUsers}
-                onDelete={mutateDeleteConversation}
+                onDelete={handleDelete}
                 isDeleting={deletingId === chat.conversationId}
                 currentUserId={dataProfile?.id}
               />

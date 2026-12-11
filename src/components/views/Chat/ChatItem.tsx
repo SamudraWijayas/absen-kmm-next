@@ -41,7 +41,8 @@ const ChatItem = (props: Proptypes) => {
   if (
     chat.lastMessage &&
     chat.lastMessageSender &&
-    chat.lastMessageSender.id === currentUserId
+    currentUserId != null &&
+    Number(chat.lastMessageSender.id) === Number(currentUserId)
   ) {
     lastMessage = `Anda: ${chat.lastMessage}`;
   }

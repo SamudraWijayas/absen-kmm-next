@@ -53,17 +53,6 @@ interface TypingPayload {
   isTyping: boolean;
 }
 
-interface MessagesReadPayload {
-  conversationId: string;
-  userId: number;
-  readAt: string;
-}
-
-interface ChatListUpdatePayload {
-  conversationId: string;
-  updatedAt: string;
-}
-
 interface SendMessagePayload {
   content: string | null;
   conversationId: string;
@@ -77,6 +66,7 @@ interface SendMessagePayload {
 
 interface SocketContextType {
   socket: Socket | null;
+  isConnected: boolean;
   onlineUsers: Set<number>;
   typingUsers: Record<string, Set<number>>;
   joinRoom: (conversationId: string) => void;
@@ -85,12 +75,13 @@ interface SocketContextType {
   startTyping: (conversationId: string) => void;
   stopTyping: (conversationId: string) => void;
   markAsRead: (conversationId: string) => void;
-  deleteForMe: (messageId: number) => void; // ✅ baru
-  deleteForEveryone: (messageId: number) => void; // ✅ baru
+  deleteForMe: (messageId: number) => void;
+  deleteForEveryone: (messageId: number) => void;
 }
 
 const SocketContext = createContext<SocketContextType>({
   socket: null,
+  isConnected: false,
   onlineUsers: new Set(),
   typingUsers: {},
   joinRoom: () => {},
@@ -99,8 +90,8 @@ const SocketContext = createContext<SocketContextType>({
   startTyping: () => {},
   stopTyping: () => {},
   markAsRead: () => {},
-  deleteForMe: () => {}, // ✅ default
-  deleteForEveryone: () => {}, // ✅ default
+  deleteForMe: () => {},
+  deleteForEveryone: () => {},
 });
 
 /* ===============================
@@ -116,113 +107,125 @@ export const SocketProvider = ({
 }) => {
   const socket = getSocket();
 
+  const [isConnected, setIsConnected] = useState<boolean>(socket.connected);
   const [onlineUsersState, setOnlineUsersState] = useState<Set<number>>(
     new Set(),
   );
-
   const [typingUsers, setTypingUsers] = useState<Record<string, Set<number>>>(
     {},
   );
 
   const onlineUsers = useMemo(() => {
-    if (userId && socket.connected) {
+    if (userId && isConnected) {
       const copy = new Set(onlineUsersState);
       copy.add(userId);
       return copy;
     }
     return onlineUsersState;
-  }, [userId, socket.connected, onlineUsersState]);
+  }, [userId, isConnected, onlineUsersState]);
 
   useEffect(() => {
     if (!userId) return;
 
     let cancelled = false;
-    (async () => {
-      const session = await getSession();
-      if (cancelled || !session?.accessToken) return;
-      socket.auth = { token: session.accessToken };
-      if (!socket.connected) socket.connect();
-      socket.emit("register_user", userId);
-    })();
 
-    // EVENT HANDLERS
+    const handleConnect = () => {
+      setIsConnected(true);
+      socket.emit("register_user");
+    };
+
+    const handleDisconnect = () => {
+      setIsConnected(false);
+    };
+
     const handleOnlineUsersList = ({ users }: OnlineUsersListPayload) => {
       setOnlineUsersState(new Set(users));
     };
 
-    const handleUserOnline = ({ userId }: UserOnlineOfflinePayload) => {
-      setOnlineUsersState((prev) => new Set(prev).add(userId));
+    const handleUserOnline = ({ userId: onlineId }: UserOnlineOfflinePayload) => {
+      setOnlineUsersState((prev) => new Set(prev).add(onlineId));
     };
 
-    const handleUserOffline = ({ userId }: UserOnlineOfflinePayload) => {
+    const handleUserOffline = ({ userId: offlineId }: UserOnlineOfflinePayload) => {
       setOnlineUsersState((prev) => {
         const copy = new Set(prev);
-        copy.delete(userId);
+        copy.delete(offlineId);
         return copy;
+      });
+      setTypingUsers((prev) => {
+        const next: Record<string, Set<number>> = {};
+        let changed = false;
+        for (const [convId, set] of Object.entries(prev)) {
+          if (set.has(offlineId)) {
+            const copy = new Set(set);
+            copy.delete(offlineId);
+            next[convId] = copy;
+            changed = true;
+          } else {
+            next[convId] = set;
+          }
+        }
+        return changed ? next : prev;
       });
     };
 
     const handleUserTyping = (data: TypingPayload) => {
       setTypingUsers((prev) => {
-        const copy = { ...prev };
-        if (!copy[data.conversationId]) copy[data.conversationId] = new Set();
+        const nextSet = new Set(prev[data.conversationId] ?? []);
         if (data.isTyping) {
-          copy[data.conversationId].add(data.userId);
+          nextSet.add(data.userId);
         } else {
-          copy[data.conversationId].delete(data.userId);
+          nextSet.delete(data.userId);
         }
-        return { ...copy };
+        return {
+          ...prev,
+          [data.conversationId]: nextSet,
+        };
       });
     };
 
-    const handleMessagesRead = (data: MessagesReadPayload) => {
-      console.log("Messages read:", data);
-    };
-
     const handleReceiveMessage = (message: Message) => {
-      console.log("New message:", message);
+      if (!message?.conversationId || !message?.senderId) return;
+      setTypingUsers((prev) => {
+        const currentSet = prev[message.conversationId];
+        if (!currentSet || !currentSet.has(message.senderId)) return prev;
+        const nextSet = new Set(currentSet);
+        nextSet.delete(message.senderId);
+        return {
+          ...prev,
+          [message.conversationId]: nextSet,
+        };
+      });
     };
 
-    const handleChatListUpdate = (data: ChatListUpdatePayload) => {
-      console.log("Chat list updated:", data);
-    };
-
-    const handleDeletedForMe = (data: {
-      messageId: number;
-      userId: number;
-    }) => {
-      console.log("Pesan dihapus untuk saya:", data);
-    };
-
-    const handleDeletedForEveryone = (data: {
-      messageId: number;
-      userId: number;
-    }) => {
-      console.log("Pesan dihapus untuk semua:", data);
-    };
-
-    // REGISTER EVENTS
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
     socket.on("online_users_list", handleOnlineUsersList);
     socket.on("user_online", handleUserOnline);
     socket.on("user_offline", handleUserOffline);
     socket.on("user_typing", handleUserTyping);
-    socket.on("messages_read", handleMessagesRead);
     socket.on("receive_message", handleReceiveMessage);
-    socket.on("chat_list_update", handleChatListUpdate);
-    socket.on("message_deleted_for_me", handleDeletedForMe); // ✅ baru
-    socket.on("message_deleted_for_everyone", handleDeletedForEveryone); // ✅ baru
+
+    (async () => {
+      const session = await getSession();
+      if (cancelled || !session?.accessToken) return;
+      socket.auth = { token: session.accessToken };
+      if (socket.connected) {
+        handleConnect();
+      } else {
+        socket.connect();
+      }
+    })();
 
     return () => {
       cancelled = true;
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
       socket.off("online_users_list", handleOnlineUsersList);
       socket.off("user_online", handleUserOnline);
       socket.off("user_offline", handleUserOffline);
       socket.off("user_typing", handleUserTyping);
-      socket.off("messages_read", handleMessagesRead);
       socket.off("receive_message", handleReceiveMessage);
-      socket.off("chat_list_update", handleChatListUpdate);
-      socket.off("message_deleted_for_me", handleDeletedForMe); // ✅
-      socket.off("message_deleted_for_everyone", handleDeletedForEveryone); // ✅
       socket.disconnect();
     };
   }, [userId, socket]);
@@ -272,6 +275,7 @@ export const SocketProvider = ({
     <SocketContext.Provider
       value={{
         socket,
+        isConnected,
         onlineUsers,
         typingUsers,
         joinRoom,
@@ -280,8 +284,8 @@ export const SocketProvider = ({
         startTyping,
         stopTyping,
         markAsRead,
-        deleteForMe, // ✅ tambahin di context
-        deleteForEveryone, // ✅ tambahin di context
+        deleteForMe,
+        deleteForEveryone,
       }}
     >
       {children}
@@ -290,49 +294,3 @@ export const SocketProvider = ({
 };
 
 export const useSocket = () => useContext(SocketContext);
-
-// "use client";
-
-// import { createContext, useContext, useEffect } from "react";
-// import { Socket } from "socket.io-client";
-// import { getSocket } from "@/libs/socket";
-
-// interface SocketContextType {
-//   socket: Socket | null;
-// }
-
-// const SocketContext = createContext<SocketContextType>({
-//   socket: null,
-// });
-
-// export const SocketProvider = ({
-//   children,
-//   userId,
-// }: {
-//   children: React.ReactNode;
-//   userId: number | null;
-// }) => {
-//   const socket = getSocket(); // AMAN karena bukan ref
-
-//   useEffect(() => {
-//     if (!userId) return;
-
-//     if (!socket.connected) {
-//       socket.connect();
-//     }
-
-//     socket.emit("register_user", userId);
-
-//     return () => {
-//       socket.disconnect();
-//     };
-//   }, [userId, socket]);
-
-//   return (
-//     <SocketContext.Provider value={{ socket }}>
-//       {children}
-//     </SocketContext.Provider>
-//   );
-// };
-
-// export const useSocket = () => useContext(SocketContext);

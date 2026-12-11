@@ -13,6 +13,11 @@ const apiServices = {
       params: { tanggal },
     }),
 
+  getKegiatanKelompok: (tanggal?: string) =>
+    instance.get(`${endpoint.KEGIATAN}/kelompok`, {
+      params: { tanggal },
+    }),
+
   scanBarcode: (kegiatanId: string) =>
     instance.post<ApiResponse>(`${endpoint.ABSEN}/scan`, { kegiatanId }),
 
@@ -22,7 +27,8 @@ const apiServices = {
     instance.get(`${endpoint.KELOMPOK}?${params}`),
 
   // kegiatab
-  getKegiatan: () => instance.get(`${endpoint.KEGIATAN}`),
+  getKegiatan: (params?: string) =>
+    instance.get(`${endpoint.KEGIATAN}${params ? `?${params}` : ""}`),
 
   getGenerus: (params?: string) =>
     instance.get(`${endpoint.GENERUS}-mumi?${params}`),

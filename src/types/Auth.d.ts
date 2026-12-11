@@ -54,12 +54,21 @@ interface JWTExtended extends JWT {
 interface IProfile {
   id?: string;
   nama?: string;
+  no_induk?: string | null;
+  anak_ke?: string | null;
+  status_kel?: string | null;
+  tmp_lahir?: string | null;
   tgl_lahir?: staring | DateValue;
   jenis_kelamin?: string;
   gol_darah?: string;
   nama_ortu?: string;
+  nama_ibu?: string | null;
+  no_hp?: string | null;
+  pek_ortu?: string | null;
+  alamat?: string | null;
   hasPassword?: string;
   mahasiswa?: boolean | string;
+  kuliah?: string | null;
   foto?: string | FileList;
   jenjangId?: string;
   jenjang?: {

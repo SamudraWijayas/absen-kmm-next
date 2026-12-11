@@ -3,16 +3,15 @@ import React from "react";
 
 const NavLogo = () => {
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-black p-4 border-b border-gray-200 dark:border-gray-700 ">
-      {/* Logo Light */}
+    <div className="fixed left-0 right-0 top-0 z-50 border-b border-gray-200 bg-white px-4 py-2 dark:border-gray-700 dark:bg-black">
       <Image
-        src="/images/logo/generusbdl.png"
+        src="/images/logo/generuss.png"
         width={300}
         height={300}
-        alt="logo"
-        className="w-24 h-9"
+        alt="Logo"
+        className="h-auto w-24 object-contain"
+        priority
       />
-
     </div>
   );
 };

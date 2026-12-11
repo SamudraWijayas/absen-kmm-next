@@ -1,8 +1,13 @@
 "use client";
 
-import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import dynamic from "next/dynamic";
+import type { EmojiClickData } from "emoji-picker-react";
 import { useState, useEffect, useRef } from "react";
 import { Smile } from "lucide-react";
+
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+  ssr: false,
+});
 
 interface EmojiProps {
   value: string;

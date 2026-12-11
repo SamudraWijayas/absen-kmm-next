@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import chatService from "@/service/chat.service";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
@@ -8,6 +8,7 @@ import * as yup from "yup";
 import { IMessage, ISendMessage } from "@/types/Chat";
 import { useSocket } from "@/contexts/SocketProvider";
 import useProfile from "@/hooks/useProfile";
+import { ToasterContext } from "@/contexts/ToasterContext";
 
 const schema = yup.object().shape({
   content: yup.string().required("Please input message"),
@@ -19,9 +20,11 @@ const useMessage = (onJoined?: () => void) => {
   const { dataProfile } = useProfile();
   const currentUserId = dataProfile?.id;
   const queryClient = useQueryClient();
+  const { setToaster } = useContext(ToasterContext);
 
   const {
     socket,
+    isConnected,
     deleteForMe: socketDeleteForMe,
     deleteForEveryone: socketDeleteForEveryone,
     startTyping,
@@ -30,6 +33,8 @@ const useMessage = (onJoined?: () => void) => {
     onlineUsers,
   } = useSocket();
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const onJoinedRef = useRef(onJoined);
+  onJoinedRef.current = onJoined;
 
   // ================= GET MESSAGES =================
   const getMessages = async () => {
@@ -74,34 +79,36 @@ const useMessage = (onJoined?: () => void) => {
     defaultValues: { content: "" },
   });
 
-  // ================= MUTATE SEND MESSAGE VIA API =================
-  // const sendMessage = async (payload: ISendMessage) => {
-  //   const res = await chatService.sendMessage(payload);
-  //   return res;
-  // };
+  const handleSendMessage = async (data: ISendMessage) => {
+    if (!id) return;
 
-  // const { mutate: mutateSendMessage } = useMutation({
-  //   mutationFn: sendMessage,
-  //   onSuccess: (res, variables) => {
-  //     // Kirim via socket juga
-  //     if (socket) {
-  //       socket.emit("send_message", { ...variables, conversationId: id });
-  //     }
-  //     reset();
-  //   },
-  // });
-
-  const handleSendMessage = (data: ISendMessage) => {
-    if (!socket || !socket.connected || !id) {
-      console.log("Socket belum siap");
+    if (socket && isConnected && socket.connected) {
+      socket.emit("send_message", {
+        ...data,
+        conversationId: id,
+      });
+      stopTyping(id);
+      reset();
       return;
     }
-    socket.emit("send_message", {
-      ...data,
-      conversationId: id,
-    });
-    stopTyping(id);
-    reset();
+
+    // Fallback ke REST API jika socket sedang terputus
+    try {
+      await chatService.sendMessage({
+        ...data,
+        conversationId: id,
+      });
+      reset();
+      refetchMessage();
+      queryClient.invalidateQueries({ queryKey: ["ChatList"] });
+    } catch (error: any) {
+      setToaster({
+        type: "error",
+        message:
+          error?.response?.data?.meta?.message ||
+          "Koneksi terputus, gagal mengirim pesan",
+      });
+    }
   };
 
   // ================= MARK AS READ =================
@@ -109,28 +116,36 @@ const useMessage = (onJoined?: () => void) => {
     if (!id || !currentUserId) return;
     try {
       await chatService.markAsRead(id);
-      if (socket) {
+      if (socket && socket.connected) {
         socket.emit("mark_read", { conversationId: id, userId: currentUserId });
       }
+      queryClient.invalidateQueries({ queryKey: ["ChatList"] });
     } catch (error) {
       console.error("Mark as read error:", error);
     }
-  }, [id, currentUserId, socket]);
+  }, [id, currentUserId, socket, queryClient]);
 
   // ================= SOCKET LISTENER =================
   useEffect(() => {
     if (!socket || !id || !currentUserId) return;
 
-    // Gabung room
-    // socket.emit("join_room", id);
+    const handleReceiveMessage = (msg: IMessage & { conversationId?: string }) => {
+      if (msg.conversationId && String(msg.conversationId) !== String(id)) {
+        return;
+      }
 
-    const handleReceiveMessage = (msg: IMessage) => {
       queryClient.setQueryData<{ data: IMessage[] }>(
         ["messages", id],
-        (old) => ({
-          data: old?.data ? [...old.data, msg] : [msg],
-        }),
+        (old) => {
+          const existing = old?.data ?? [];
+          if (existing.some((m) => m.id === msg.id)) {
+            return old ?? { data: existing };
+          }
+          return { data: [...existing, msg] };
+        },
       );
+
+      queryClient.invalidateQueries({ queryKey: ["ChatList"] });
     };
 
     const handleDeletedForMe = ({
@@ -144,7 +159,7 @@ const useMessage = (onJoined?: () => void) => {
         queryClient.setQueryData<{ data: IMessage[] }>(
           ["messages", id],
           (old) => ({
-            data: old?.data.filter((m) => m.id !== messageId) ?? [],
+            data: old?.data?.filter((m) => m.id !== messageId) ?? [],
           }),
         );
       }
@@ -155,36 +170,81 @@ const useMessage = (onJoined?: () => void) => {
         ["messages", id],
         (old) => ({
           data:
-            old?.data.map((m) =>
-              m.id === messageId ? { ...m, isDeleted: true } : m,
+            old?.data?.map((m) =>
+              m.id === messageId
+                ? { ...m, isDeleted: true, content: "" }
+                : m,
             ) ?? [],
         }),
       );
     };
+
+    const handleMessageError = ({ message }: { message?: string }) => {
+      setToaster({
+        type: "error",
+        message: message || "Gagal mengirim pesan",
+      });
+    };
+
+    const handleMessagesRead = ({
+      conversationId: readConvId,
+      userId: readerId,
+    }: {
+      conversationId: string;
+      userId: number;
+    }) => {
+      if (String(readConvId) !== String(id)) return;
+      if (Number(readerId) === Number(currentUserId)) return;
+
+      queryClient.setQueryData<{
+        data: (IMessage & { reads?: { mumiId: number }[] })[];
+      }>(["messages", id], (old) => {
+        if (!old?.data) return old;
+        return {
+          data: old.data.map((m) => {
+            if (Number(m.senderId) === Number(readerId)) return m;
+            const currentReads: { mumiId: number }[] = Array.isArray(m.reads)
+              ? m.reads
+              : [];
+            if (
+              currentReads.some(
+                (r: { mumiId: number }) => Number(r.mumiId) === Number(readerId),
+              )
+            ) {
+              return m;
+            }
+            return {
+              ...m,
+              reads: [...currentReads, { mumiId: Number(readerId) }],
+            };
+          }),
+        };
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["ChatList"] });
+    };
+
     socket.on("receive_message", handleReceiveMessage);
     socket.on("message_deleted_for_me", handleDeletedForMe);
     socket.on("message_deleted_for_everyone", handleDeletedForEveryone);
+    socket.on("message_error", handleMessageError);
+    socket.on("messages_read", handleMessagesRead);
 
     return () => {
       socket.off("receive_message", handleReceiveMessage);
       socket.off("message_deleted_for_me", handleDeletedForMe);
       socket.off("message_deleted_for_everyone", handleDeletedForEveryone);
-      // socket.emit("leave_room", id);
+      socket.off("message_error", handleMessageError);
+      socket.off("messages_read", handleMessagesRead);
     };
-  }, [socket, id, currentUserId]);
+  }, [socket, id, currentUserId, queryClient, setToaster]);
 
   useEffect(() => {
     if (!socket || !id) return;
 
     const joinRoom = () => {
-      console.log("JOIN ROOM:", id);
       socket.emit("join_room", id);
-
-      // 🔥 alert disini
-      // alert("Berhasil join room: " + id);
-      if (onJoined) {
-        onJoined(); // 🔥 trigger dari sini
-      }
+      onJoinedRef.current?.();
     };
 
     if (socket.connected) {
@@ -195,8 +255,15 @@ const useMessage = (onJoined?: () => void) => {
 
     return () => {
       socket.off("connect", joinRoom);
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      stopTyping(id);
+      if (socket.connected) {
+        socket.emit("leave_room", id);
+      }
     };
-  }, [socket, id]);
+  }, [socket, id, stopTyping]);
 
   const handleTyping = () => {
     if (!id) return;
